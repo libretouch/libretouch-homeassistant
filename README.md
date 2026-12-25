@@ -21,10 +21,12 @@ cloud and no MQTT broker are involved, and nothing extra runs on the speaker.
 
 Needs Home Assistant 2026.10 or later.
 
-1. Copy `custom_components/libretouch` into the `custom_components` directory of
-   your Home Assistant configuration, or add this repository to
-   [HACS](https://hacs.xyz) as a custom repository of type *Integration*.
-2. Restart Home Assistant.
+1. In Home Assistant's Marketplace, add
+   `https://github.com/libretouch/libretouch-homeassistant` as a custom
+   repository and install it. The Marketplace needs a connected GitHub account
+   for that. Without the Marketplace, copy `custom_components/libretouch` into
+   the `custom_components` directory of your Home Assistant configuration.
+2. Restart Home Assistant if it asks for it, or if you copied the files.
 3. Go to *Settings → Devices & services → Add integration*, choose
    *libretouch*, and enter the speaker's address. Give the speaker a fixed
    address in your router; if it changes, use *Reconfigure*.
