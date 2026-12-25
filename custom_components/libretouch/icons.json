@@ -1,0 +1,22 @@
+{
+  "entity": {
+    "button": {
+      "bluetooth_pairing": { "default": "mdi:bluetooth-connect" },
+      "preset": { "default": "mdi:star" }
+    },
+    "number": {
+      "bass": { "default": "mdi:music-clef-bass" },
+      "night_brightness": { "default": "mdi:brightness-6" },
+      "night_fade": { "default": "mdi:transition" },
+      "night_volume": { "default": "mdi:volume-low" },
+      "standby_after": { "default": "mdi:timer-outline" }
+    },
+    "switch": {
+      "night_mode": { "default": "mdi:weather-night" }
+    },
+    "time": {
+      "night_end": { "default": "mdi:weather-sunset-up" },
+      "night_start": { "default": "mdi:weather-sunset-down" }
+    }
+  }
+}

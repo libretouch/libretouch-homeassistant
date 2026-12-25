@@ -1,0 +1,11 @@
+#!/bin/sh
+# Create .venv with what the tests need, in the versions that belong to the
+# Home Assistant release they run with.
+set -e
+cd "$(dirname "$0")/.."
+[ -d .venv ] || python3 -m venv .venv
+if command -v uv >/dev/null; then pip="uv pip"; else pip=".venv/bin/python -m pip"; fi
+$pip install -q -r requirements-dev.txt
+constraints=$(.venv/bin/python -c \
+    'import homeassistant, os; print(os.path.dirname(homeassistant.__file__))')/package_constraints.txt
+$pip install -q -c "$constraints" habluetooth

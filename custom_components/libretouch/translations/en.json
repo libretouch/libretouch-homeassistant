@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a libretouch speaker",
+        "data": { "host": "Address" },
+        "data_description": {
+          "host": "The name or IP address you open the speaker's browser app with."
+        }
+      },
+      "reconfigure": {
+        "title": "Change the speaker's address",
+        "data": { "host": "Address" },
+        "data_description": {
+          "host": "The name or IP address you open the speaker's browser app with."
+        }
+      },
+      "confirm": {
+        "title": "Allow access at the speaker",
+        "description": "Home Assistant needs your permission to control {name}. Go to the speaker, then continue: you have one minute to confirm there."
+      }
+    },
+    "progress": {
+      "enroll": "Compare this code with the one on {name}'s display:\n\n# {code}\n\nPress the Aux/Bluetooth key on the speaker if they are the same, or the power key to refuse. On a speaker without a display, just press the Aux/Bluetooth key."
+    },
+    "error": {
+      "busy": "The speaker is already waiting for another confirmation. Try again in a minute.",
+      "cannot_connect": "There is no libretouch speaker at this address, or it is not reachable.",
+      "expired": "Nobody confirmed at the speaker in time. Try again.",
+      "invalid_host": "This is not a valid address.",
+      "refused": "The speaker did not accept the request. Try again in a minute.",
+      "rejected": "The request was refused at the speaker."
+    },
+    "abort": {
+      "already_configured": "This speaker is already set up.",
+      "reauth_successful": "Home Assistant has access to the speaker again.",
+      "reconfigure_successful": "The address was changed.",
+      "wrong_speaker": "There is another speaker at this address."
+    }
+  },
+  "entity": {
+    "button": {
+      "bluetooth_pairing": { "name": "Bluetooth pairing" },
+      "preset": { "name": "Preset {slot}" }
+    },
+    "number": {
+      "bass": { "name": "Bass" },
+      "night_brightness": { "name": "Night brightness" },
+      "night_fade": { "name": "Night fade" },
+      "night_volume": { "name": "Night volume" },
+      "standby_after": { "name": "Standby after" }
+    },
+    "switch": {
+      "night_mode": { "name": "Night mode" }
+    },
+    "time": {
+      "night_end": { "name": "Night end" },
+      "night_start": { "name": "Night start" }
+    }
+  },
+  "exceptions": {
+    "command_failed": { "message": "The speaker did not do it: {error}" },
+    "not_enrolled": { "message": "The speaker no longer accepts Home Assistant's access." },
+    "unknown_media": { "message": "The speaker cannot play or open this." },
+    "unknown_source": { "message": "The speaker has no source {source}." }
+  }
+}
