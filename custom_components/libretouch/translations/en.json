@@ -1,16 +1,22 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Add a libretouch speaker",
-        "data": { "host": "Address" },
+        "data": {
+          "host": "Address"
+        },
         "data_description": {
           "host": "The name or IP address you open the speaker's browser app with."
-        }
+        },
+        "description": "Speakers on your network are found by themselves and shown under *Discovered*. Enter an address only for a speaker that is not. Each speaker is added on its own; you can add as many as you like."
       },
       "reconfigure": {
         "title": "Change the speaker's address",
-        "data": { "host": "Address" },
+        "data": {
+          "host": "Address"
+        },
         "data_description": {
           "host": "The name or IP address you open the speaker's browser app with."
         }
@@ -35,33 +41,62 @@
       "already_configured": "This speaker is already set up.",
       "reauth_successful": "Home Assistant has access to the speaker again.",
       "reconfigure_successful": "The address was changed.",
-      "wrong_speaker": "There is another speaker at this address."
+      "wrong_speaker": "There is another speaker at this address.",
+      "cannot_connect": "The speaker does not answer."
     }
   },
   "entity": {
     "button": {
-      "bluetooth_pairing": { "name": "Bluetooth pairing" },
-      "preset": { "name": "Preset {slot}" }
+      "bluetooth_pairing": {
+        "name": "Bluetooth pairing"
+      },
+      "preset": {
+        "name": "Preset {slot}"
+      }
     },
     "number": {
-      "bass": { "name": "Bass" },
-      "night_brightness": { "name": "Night brightness" },
-      "night_fade": { "name": "Night fade" },
-      "night_volume": { "name": "Night volume" },
-      "standby_after": { "name": "Standby after" }
+      "bass": {
+        "name": "Bass"
+      },
+      "night_brightness": {
+        "name": "Night brightness"
+      },
+      "night_fade": {
+        "name": "Night fade"
+      },
+      "night_volume": {
+        "name": "Night volume"
+      },
+      "standby_after": {
+        "name": "Standby after"
+      }
     },
     "switch": {
-      "night_mode": { "name": "Night mode" }
+      "night_mode": {
+        "name": "Night mode"
+      }
     },
     "time": {
-      "night_end": { "name": "Night end" },
-      "night_start": { "name": "Night start" }
+      "night_end": {
+        "name": "Night end"
+      },
+      "night_start": {
+        "name": "Night start"
+      }
     }
   },
   "exceptions": {
-    "command_failed": { "message": "The speaker did not do it: {error}" },
-    "not_enrolled": { "message": "The speaker no longer accepts Home Assistant's access." },
-    "unknown_media": { "message": "The speaker cannot play or open this." },
-    "unknown_source": { "message": "The speaker has no source {source}." }
+    "command_failed": {
+      "message": "The speaker did not do it: {error}"
+    },
+    "not_enrolled": {
+      "message": "The speaker no longer accepts Home Assistant's access."
+    },
+    "unknown_media": {
+      "message": "The speaker cannot play or open this."
+    },
+    "unknown_source": {
+      "message": "The speaker has no source {source}."
+    }
   }
 }

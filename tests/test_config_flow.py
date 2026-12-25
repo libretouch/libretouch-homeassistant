@@ -1,8 +1,16 @@
 """Adding a speaker."""
 
-from homeassistant.config_entries import SOURCE_USER
+from ipaddress import ip_address
+
+from homeassistant.config_entries import (
+    SOURCE_IGNORE,
+    SOURCE_USER,
+    SOURCE_ZEROCONF,
+    ConfigEntryState,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 import pytest
 
 from custom_components.libretouch.api import parse_address
@@ -179,3 +187,98 @@ async def test_reauth(hass, speaker, connected, until) -> None:
     await _answer(hass, speaker, until, flow["flow_id"], "confirmed")
     await until(lambda: connected.data["token"] == "token-1")
     await until(lambda: hass.states.get("media_player.kitchen").state == "playing")
+
+
+async def _announce(hass: HomeAssistant, speaker: FakeSpeaker):
+    """Let Home Assistant hear a speaker's announcement."""
+    address = ip_address("127.0.0.1")
+    return await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_ZEROCONF},
+        data=ZeroconfServiceInfo(
+            ip_address=address,
+            ip_addresses=[address],
+            port=speaker.port,
+            hostname="libretouch-net.local.",
+            type="_libretouch._tcp.local.",
+            name="libretouch-net._libretouch._tcp.local.",
+            properties={},
+        ),
+    )
+
+
+async def test_discover_several(hass, speaker, until, tmp_path_factory) -> None:
+    """Speakers are offered by name, and each is added on its own."""
+    other = FakeSpeaker(tmp_path_factory.mktemp("other"))
+    other.resources["device"]["name"] = "Bedroom"
+    await other.start()
+    try:
+        flows = [(await _announce(hass, s), s) for s in (speaker, other)]
+        assert [
+            f["context"]["title_placeholders"]["name"]
+            for f in hass.config_entries.flow.async_progress()
+        ] == ["Kitchen", "Bedroom"]
+        # Announced again while it is being offered.
+        again = await _announce(hass, speaker)
+        assert again["reason"] == "already_in_progress"
+        # Being found does not bother anybody at the speaker.
+        assert speaker.calls == []
+
+        for result, target in flows:
+            assert result["step_id"] == "confirm"
+            await hass.config_entries.flow.async_configure(result["flow_id"], {})
+            await _answer(hass, target, until, result["flow_id"], "confirmed")
+        await hass.async_block_till_done()
+        entries = hass.config_entries.async_entries(DOMAIN)
+        assert {entry.title for entry in entries} == {"Kitchen", "Bedroom"}
+        assert hass.states.get("media_player.kitchen").state == "playing"
+        assert hass.states.get("media_player.bedroom").state == "playing"
+        for entry in entries:
+            await hass.config_entries.async_unload(entry.entry_id)
+    finally:
+        await other.stop()
+
+
+async def test_discover_connected(hass, speaker, connected) -> None:
+    """Announcements of a speaker in use change nothing."""
+    # At the address in use, and at another one of the same speaker.
+    for host in ("127.0.0.1", "localhost"):
+        data = {**connected.data, "host": host}
+        hass.config_entries.async_update_entry(connected, data=data)
+        assert (await _announce(hass, speaker))["reason"] == "already_configured"
+        assert connected.data == data
+
+
+async def test_discover_moved(hass, speaker, entry, until) -> None:
+    """A speaker that got a new address is found again by itself."""
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "port": 1})
+    await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert (await _announce(hass, speaker))["reason"] == "already_configured"
+    assert entry.data["port"] == speaker.port
+    await until(lambda: entry.state is ConfigEntryState.LOADED)
+
+
+async def test_discover_ignored(hass, speaker) -> None:
+    """A speaker the user does not want to see is not offered again."""
+    result = await _announce(hass, speaker)
+    await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": SOURCE_IGNORE},
+        data={"unique_id": speaker.fingerprint, "title": "Kitchen"},
+    )
+    assert result["step_id"] == "confirm"
+    assert (await _announce(hass, speaker))["reason"] == "already_configured"
+
+
+async def test_discover_gone(hass, speaker) -> None:
+    """The announcement was the last that was heard of it."""
+    await speaker.stop()
+    assert (await _announce(hass, speaker))["reason"] == "cannot_connect"
+
+
+async def test_nameless(hass, speaker) -> None:
+    """A speaker that was not given a name is called what it is."""
+    speaker.resources["device"]["name"] = ""
+    result = await _announce(hass, speaker)
+    assert result["description_placeholders"] == {"name": "SoundTouch 20"}

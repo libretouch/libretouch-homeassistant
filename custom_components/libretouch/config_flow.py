@@ -9,16 +9,19 @@ from typing import Any
 
 from homeassistant.config_entries import (
     SOURCE_REAUTH,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
 )
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_TOKEN
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util.ssl import client_context_no_verify
 import probatio
 
 from .api import (
+    DEFAULT_PORT,
     ConnectionFailed,
     Speaker,
     SpeakerError,
@@ -41,7 +44,7 @@ class LibretouchConfigFlow(ConfigFlow, domain=DOMAIN):
         """Start without a speaker."""
         self._address: dict[str, Any] = {}
         self._speaker: Speaker | None = None
-        self._device: dict[str, Any] = {}
+        self._name = ""
         self._enrollment: dict[str, Any] | None = None
         self._waiting: asyncio.Task[dict[str, Any]] | None = None
 
@@ -49,7 +52,7 @@ class LibretouchConfigFlow(ConfigFlow, domain=DOMAIN):
         """Meet the speaker at an address for the first time."""
         fingerprint = await fetch_fingerprint(host, port, client_context_no_verify())
         speaker = Speaker(async_get_clientsession(self.hass), host, port, fingerprint)
-        self._device = await speaker.device()
+        self._name = speaker.display_name(await speaker.device())
         self._address = {
             CONF_HOST: host,
             CONF_PORT: port,
@@ -89,10 +92,41 @@ class LibretouchConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ask for the address."""
         self._speaker, errors = await self._address_step(user_input)
         if self._speaker is None:
-            host = user_input[CONF_HOST] if user_input else "libretouch.local"
+            host = user_input[CONF_HOST] if user_input else ""
             return self._address_form("user", host, errors)
         await self.async_set_unique_id(self._speaker.fingerprint)
         self._abort_if_unique_id_configured(updates=self._address)
+        return await self.async_step_confirm()
+
+    async def async_step_zeroconf(
+        self, discovery_info: ZeroconfServiceInfo
+    ) -> ConfigFlowResult:
+        """Meet a speaker that has announced itself."""
+        host, port = discovery_info.host, discovery_info.port or DEFAULT_PORT
+        for entry in self._async_current_entries():
+            # Speakers repeat their announcements. Do not even connect to one
+            # that is where we know it to be.
+            if (
+                entry.data.get(CONF_HOST) == host
+                and entry.data.get(CONF_PORT) == port
+                and entry.state is ConfigEntryState.LOADED
+            ):
+                return self.async_abort(reason="already_configured")
+        try:
+            self._speaker = await self._find(host, port)
+        except (ConnectionFailed, SpeakerError) as error:
+            LOGGER.debug("The announced speaker does not answer: %s", error)
+            return self.async_abort(reason="cannot_connect")
+        known = await self.async_set_unique_id(self._speaker.fingerprint)
+        if (
+            known is not None
+            and known.state is ConfigEntryState.LOADED
+            and known.runtime_data.last_update_success
+        ):
+            # It has several addresses, and the one in use works.
+            return self.async_abort(reason="already_configured")
+        self._abort_if_unique_id_configured(updates=self._address)
+        self.context["title_placeholders"] = {"name": self._name}
         return await self.async_step_confirm()
 
     async def async_step_reconfigure(
@@ -118,7 +152,7 @@ class LibretouchConfigFlow(ConfigFlow, domain=DOMAIN):
             entry_data[CONF_PORT],
             entry_data[CONF_FINGERPRINT],
         )
-        self._device = {"name": self._get_reauth_entry().title}
+        self._name = self._get_reauth_entry().title
         return await self.async_step_confirm()
 
     async def async_step_confirm(
@@ -145,7 +179,7 @@ class LibretouchConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="confirm",
             data_schema=probatio.Schema({}),
             errors=errors,
-            description_placeholders={"name": self._device["name"]},
+            description_placeholders={"name": self._name},
         )
 
     async def _wait(self, speaker: Speaker, enrollment_id: str) -> dict[str, Any]:
@@ -175,7 +209,7 @@ class LibretouchConfigFlow(ConfigFlow, domain=DOMAIN):
                 step_id="enroll",
                 progress_action="enroll",
                 description_placeholders={
-                    "name": self._device["name"],
+                    "name": self._name,
                     "code": self._enrollment["code"],
                 },
                 progress_task=self._waiting,
@@ -204,7 +238,7 @@ class LibretouchConfigFlow(ConfigFlow, domain=DOMAIN):
                 self._get_reauth_entry(), data_updates=access
             )
         return self.async_create_entry(
-            title=self._device["name"], data={**self._address, **access}
+            title=self._name, data={**self._address, **access}
         )
 
     @callback

@@ -173,6 +173,11 @@ class Speaker:
             raise ConnectionFailed("not a libretouch speaker")
         return device
 
+    @staticmethod
+    def display_name(device: dict[str, Any]) -> str:
+        """Name a speaker, which has no name of its own until it is given one."""
+        return device["name"] or device.get("product") or "libretouch"
+
     async def enroll(self, name: str) -> dict[str, Any]:
         """Ask for a token; a person confirms at the speaker."""
         return await self.request("POST", "/enrollments", {"name": name, "kind": "app"})

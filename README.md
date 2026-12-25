@@ -27,11 +27,15 @@ Needs Home Assistant 2026.10 or later.
    for that. Without the Marketplace, copy `custom_components/libretouch` into
    the `custom_components` directory of your Home Assistant configuration.
 2. Restart Home Assistant if it asks for it, or if you copied the files.
-3. Go to *Settings → Devices & services → Add integration*, choose
-   *libretouch*, and enter the speaker's address. Give the speaker a fixed
-   address in your router; if it changes, use *Reconfigure*.
+3. Go to *Settings → Devices & services*. Speakers on your network appear
+   there by themselves, one entry each; choose *Add* for every speaker you
+   want. A speaker that does not appear, because it is in another network or
+   runs an older libretouch, can be added with *Add integration* and its
+   address.
 4. Home Assistant shows a code. Compare it with the one on the speaker's
    display and press the Aux/Bluetooth key to allow access.
+
+A speaker that gets a new address is found again.
 
 ## In automations
 

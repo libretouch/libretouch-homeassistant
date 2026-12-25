@@ -30,7 +30,7 @@ class LibretouchEntity(CoordinatorEntity[LibretouchCoordinator]):
             manufacturer=MANUFACTURER,
             model=device.get("product"),
             model_id=device.get("variant"),
-            name=device["name"],
+            name=coordinator.speaker.display_name(device),
             sw_version=device.get("version"),
             configuration_url=str(coordinator.speaker.url),
         )
