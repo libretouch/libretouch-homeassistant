@@ -12,7 +12,7 @@ cloud and no MQTT broker are involved, and nothing extra runs on the speaker.
 | Entity | What it does |
 |---|---|
 | Media player | Power (standby), playback, volume, sources, artwork; browsing and searching what the sources offer |
-| Preset 1–6 | Buttons that play a preset; they wake the speaker |
+| Preset 1–6 | Buttons that play a preset, named after what is stored there; they wake the speaker |
 | Bass, Standby after | Sound and power settings |
 | Night mode, Night start, end, fade, brightness, volume | Night mode |
 | Bluetooth pairing | Opens the pairing window for a minute |

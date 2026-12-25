@@ -6,7 +6,7 @@ from typing import Any
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import LibretouchConfigEntry, LibretouchCoordinator
@@ -43,6 +43,27 @@ class PresetButton(LibretouchEntity, ButtonEntity):
         super().__init__(coordinator, "presets", f"preset_{slot}")
         self._slot = slot
         self._attr_translation_placeholders = {"slot": str(slot)}
+        self._plain_name = ""
+
+    async def async_added_to_hass(self) -> None:
+        """Add the title to the name, now that the entity id is settled.
+
+        The id must not depend on what is assigned.
+        """
+        await super().async_added_to_hass()
+        self._plain_name = str(self.name)
+        self._update_name()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._update_name()
+        super()._handle_coordinator_update()
+
+    def _update_name(self) -> None:
+        title = self._preset.get("title")
+        name = f"{self._plain_name}: {title}" if title else self._plain_name
+        if name != self.name:
+            self._attr_name = name
 
     @property
     def _preset(self) -> dict[str, Any]:

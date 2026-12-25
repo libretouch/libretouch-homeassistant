@@ -229,6 +229,24 @@ async def test_presets(hass, speaker, call, until) -> None:
     )
 
 
+async def test_preset_names(hass, speaker, connected, until) -> None:
+    """The name tells what is assigned; the entity id does not depend on it."""
+
+    def name(slot: int) -> str:
+        return hass.states.get(f"button.kitchen_preset_{slot}").name
+
+    assert name(1) == "Kitchen Preset 1: Station"
+    assert name(2) == "Kitchen Preset 2"
+    presets = [dict(preset) for preset in speaker.resources["presets"]]
+    presets[1] = {**presets[0], "slot": 2, "title": "Other"}
+    presets[0] = {**presets[2], "slot": 1}
+    speaker.push("presets", presets)
+    await until(lambda: name(2) == "Kitchen Preset 2: Other")
+    assert name(1) == "Kitchen Preset 1"
+    entry = er.async_get(hass).async_get("button.kitchen_preset_2")
+    assert entry.original_name == "Preset 2: Other"
+
+
 @pytest.mark.parametrize(
     ("service", "entity", "data", "request_"),
     [
