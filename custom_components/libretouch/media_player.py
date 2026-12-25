@@ -21,7 +21,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import browse, pictures
+from . import browse
 from .api import ConnectionFailed, SpeakerError
 from .const import DOMAIN
 from .coordinator import LibretouchConfigEntry, LibretouchCoordinator
@@ -142,9 +142,7 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
         media_content_id: str,
         media_image_id: str | None = None,
     ) -> tuple[bytes | None, str | None]:
-        """Load a picture of something in the media browser."""
-        if media_image_id and (icon := pictures.picture(media_image_id)):
-            return icon, "image/svg+xml"
+        """Load a picture of something in the media browser from the speaker."""
         return await self._picture(media_image_id)
 
     async def _picture(self, url: str | None) -> tuple[bytes | None, str | None]:
@@ -157,12 +155,12 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
             return None, None
 
     def _thumbnail(
-        self, content_type: str, content_id: str, image: str | None
+        self, content_type: str, content_id: str, url: str | None
     ) -> str | None:
         # Speakers with older software name the original address.
-        if not image or "://" in image:
-            return image
-        return self.get_browse_image_url(content_type, content_id, image)
+        if not url or not url.startswith("/"):
+            return url
+        return self.get_browse_image_url(content_type, content_id, url)
 
     @property
     def media_duration(self) -> int | None:

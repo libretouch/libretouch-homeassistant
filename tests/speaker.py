@@ -56,7 +56,7 @@ RESOURCES: dict[str, Any] = {
         {
             "id": "radio",
             "name": "Radio",
-            "icon": "radio",
+            "artwork_url": "/api/v1/artwork/source-radio",
             "active": True,
             "connected": True,
             "browsable": True,
@@ -66,7 +66,6 @@ RESOURCES: dict[str, Any] = {
         {
             "id": "bluetooth/a b",
             "name": "Phone",
-            "icon": "bluetooth",
             "active": False,
             "connected": False,
             "browsable": False,
@@ -221,6 +220,8 @@ class FakeSpeaker:
             return _problem(*self.fail[path])
         if path == "/artwork/amF6eg":
             return web.Response(body=b"jazz", content_type="image/png")
+        if path == "/artwork/source-radio":
+            return web.Response(body=b"<svg/>", content_type="image/svg+xml")
         if path.startswith("/artwork/"):
             return _problem(502, "upstream_failed")
         name = path.strip("/").partition("?")[0]

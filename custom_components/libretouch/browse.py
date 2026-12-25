@@ -9,14 +9,12 @@ from urllib.parse import parse_qs, urlencode
 
 from homeassistant.components.media_player import BrowseMedia, MediaClass
 
-from . import pictures
-
 # The media content types. A preset's id is its number; that of anything else
 # says where it is in which source.
 PRESET = "preset"
 ITEM = "item"
 
-# Turns a content type and id, and the `artwork_url` or the icon of a source,
+# Turns a content type and id, and the `artwork_url` that the speaker gives,
 # into what a browser can load.
 type Thumbnail = Callable[[str, str, str | None], str | None]
 
@@ -60,7 +58,6 @@ def root(
     thumbnail: Thumbnail,
 ) -> BrowseMedia:
     """List the assigned presets and all sources."""
-    icons = {source["id"]: pictures.name(source) for source in sources}
     children = [
         BrowseMedia(
             media_class=MediaClass.MUSIC,
@@ -69,12 +66,8 @@ def root(
             title=f"{preset['slot']}: {preset.get('title') or preset['source_id']}",
             can_play=preset["availability"] == "available",
             can_expand=False,
-            # Older speaker software keeps no pictures with its presets.
-            thumbnail=thumbnail(
-                PRESET,
-                str(preset["slot"]),
-                preset.get("artwork_url") or icons.get(preset["source_id"]),
-            ),
+            # Older speaker software names none for presets and sources.
+            thumbnail=thumbnail(PRESET, str(preset["slot"]), preset.get("artwork_url")),
         )
         for preset in presets
         if preset["availability"] != "empty"
@@ -88,7 +81,7 @@ def root(
             can_play=True,
             can_expand=source["browsable"],
             can_search=source["searchable"],
-            thumbnail=thumbnail(ITEM, content_id, icons[source["id"]]),
+            thumbnail=thumbnail(ITEM, content_id, source.get("artwork_url")),
         )
         for source in sources
     ]
