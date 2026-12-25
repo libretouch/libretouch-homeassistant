@@ -14,6 +14,7 @@ import asyncio
 from collections.abc import AsyncIterator
 import hashlib
 import json
+import re
 import ssl
 from typing import Any
 from urllib.parse import quote
@@ -27,8 +28,13 @@ STREAM_SILENCE = 40
 REQUEST_TIMEOUT = 10
 # Activating a remembered Bluetooth device connects to it first.
 ACTIVATE_TIMEOUT = 45
+# The speaker loads it from elsewhere first, a few at a time.
+PICTURE_TIMEOUT = 30
 # An event is a few kB; this only bounds what a broken server can make us keep.
 MAX_EVENT_BYTES = 1024 * 1024
+MAX_PICTURE_BYTES = 8 * 1024 * 1024
+# Where the speaker serves covers and logos.
+PICTURE = re.compile(r"/api/v1(/artwork/[\w-]+)", re.ASCII)
 
 
 class SpeakerError(Exception):
@@ -135,6 +141,26 @@ class Speaker:
         except aiohttp.ServerFingerprintMismatch as error:
             raise WrongSpeaker("another certificate than expected") from error
         except (aiohttp.ClientError, TimeoutError, ValueError) as error:
+            raise ConnectionFailed(str(error) or type(error).__name__) from error
+
+    async def picture(self, path: str) -> tuple[bytes, str]:
+        """Load a cover or logo by its `artwork_url`, and tell its type."""
+        if (match := PICTURE.fullmatch(path)) is None:
+            raise ValueError("not a picture of the speaker")
+        try:
+            async with self._request(
+                "GET", match[1], timeout=aiohttp.ClientTimeout(total=PICTURE_TIMEOUT)
+            ) as response:
+                await _raise_for_problem(response)
+                data = bytearray()
+                async for chunk in response.content.iter_any():
+                    data += chunk
+                    if len(data) > MAX_PICTURE_BYTES:
+                        raise ConnectionFailed("picture too large")
+                return bytes(data), response.content_type
+        except aiohttp.ServerFingerprintMismatch as error:
+            raise WrongSpeaker("another certificate than expected") from error
+        except (aiohttp.ClientError, TimeoutError) as error:
             raise ConnectionFailed(str(error) or type(error).__name__) from error
 
     async def events(self) -> AsyncIterator[tuple[str, Any]]:

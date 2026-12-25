@@ -120,7 +120,7 @@ ITEMS = [
         "id": "rb:2&x=1",
         "title": "Jazz",
         "subtitle": "MP3",
-        "artwork_url": "https://example.org/jazz.png",
+        "artwork_url": "/api/v1/artwork/amF6eg",
         "container_path": None,
         "url": None,
         "writable": False,
@@ -216,6 +216,10 @@ class FakeSpeaker:
             self.calls.append((request.method, path, body))
         if path in self.fail:
             return _problem(*self.fail[path])
+        if path == "/artwork/amF6eg":
+            return web.Response(body=b"jazz", content_type="image/png")
+        if path.startswith("/artwork/"):
+            return _problem(502, "upstream_failed")
         name = path.strip("/").partition("?")[0]
         if request.method == "GET":
             if "/items" in name or "/search" in name:

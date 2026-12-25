@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Self
 from urllib.parse import parse_qs, urlencode
@@ -12,6 +13,9 @@ from homeassistant.components.media_player import BrowseMedia, MediaClass
 # says where it is in which source.
 PRESET = "preset"
 ITEM = "item"
+
+# Turns a content id and its `artwork_url` into what a browser can load.
+type Thumbnail = Callable[[str, str | None], str | None]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -86,7 +90,10 @@ def root(presets: list[dict[str, Any]], sources: list[dict[str, Any]]) -> Browse
 
 
 def container(
-    target: Target, items: list[dict[str, Any]], source: dict[str, Any]
+    target: Target,
+    items: list[dict[str, Any]],
+    source: dict[str, Any],
+    thumbnail: Thumbnail,
 ) -> BrowseMedia:
     """List what is in a container of a source."""
     return BrowseMedia(
@@ -97,24 +104,25 @@ def container(
         can_play=False,
         can_expand=True,
         can_search=source["searchable"],
-        children=[item(target.source, entry) for entry in items],
+        children=[item(target.source, entry, thumbnail) for entry in items],
     )
 
 
-def item(source_id: str, entry: dict[str, Any]) -> BrowseMedia:
+def item(source_id: str, entry: dict[str, Any], thumbnail: Thumbnail) -> BrowseMedia:
     """Present an item, which can be a container, playable, or both."""
     path = entry.get("container_path")
     title = entry["title"]
     if subtitle := entry.get("subtitle"):
         title = f"{title} – {subtitle}"
+    content_id = Target(
+        source=source_id, path=path or "", item=entry.get("id")
+    ).content_id
     return BrowseMedia(
         media_class=MediaClass.DIRECTORY if path else MediaClass.MUSIC,
         media_content_type=ITEM,
-        media_content_id=Target(
-            source=source_id, path=path or "", item=entry.get("id")
-        ).content_id,
+        media_content_id=content_id,
         title=title,
         can_play=bool(entry.get("id")),
         can_expand=bool(path),
-        thumbnail=entry.get("artwork_url"),
+        thumbnail=thumbnail(content_id, entry.get("artwork_url")),
     )

@@ -57,7 +57,7 @@ async def test_state(hass, speaker, connected, until) -> None:
                 "title": "Song",
                 "artist": "Band",
                 "album": "Record",
-                "artwork_url": "https://example.org/a.png",
+                "artwork_url": "/api/v1/artwork/amF6eg",
                 "duration_ms": 200_000,
                 "live": False,
             },
@@ -142,6 +142,55 @@ async def test_seek(hass, speaker, call, until) -> None:
     assert await call("media_player.media_seek", seek_position=1.5) == [
         ("POST", "/playback/seek", {"position_ms": 1500})
     ]
+
+
+async def test_pictures(
+    hass, speaker, player, until, hass_client_no_auth, monkeypatch
+) -> None:
+    """Covers and logos come from the speaker, through Home Assistant."""
+    client = await hass_client_no_auth()
+    top = await player.async_browse_media()
+    listing = await player.async_browse_media(
+        top.children[1].media_content_type, top.children[1].media_content_id
+    )
+    folder, station = listing.children
+    assert folder.thumbnail is None
+    response = await client.get(station.thumbnail)
+    assert (response.status, await response.read()) == (200, b"jazz")
+    assert response.content_type == "image/png"
+
+    track = speaker.resources["playback"]["track"]
+    for url, status in (
+        ("/api/v1/artwork/amF6eg", 200),
+        # The speaker could not get it.
+        ("/api/v1/artwork/none", 404),
+        # Our token must not open anything else.
+        ("/api/v1/clients", 404),
+        ("/api/v1/artwork/../clients", 404),
+    ):
+        speaker.push(
+            "playback",
+            {**speaker.resources["playback"], "track": {**track, "artwork_url": url}},
+        )
+        await until(lambda url=url: player.media_image_url == url)
+        picture = hass.states.get(PLAYER).attributes["entity_picture"]
+        assert (await client.get(picture)).status == status, url
+    assert await player.async_get_browse_image("item", "x", None) == (None, None)
+
+    # Older software names the original address, which Home Assistant loads.
+    async def fetch(url: str) -> tuple[bytes, str]:
+        return url.encode(), "image/png"
+
+    monkeypatch.setattr(player, "_async_fetch_image_from_cache", fetch)
+    speaker.push(
+        "playback",
+        {
+            **speaker.resources["playback"],
+            "track": {**track, "artwork_url": "http://example.org/a.png"},
+        },
+    )
+    await until(lambda: player.media_image_url == "http://example.org/a.png")
+    assert (await player.async_get_media_image())[0] == b"http://example.org/a.png"
 
 
 async def test_browse(speaker, player, call) -> None:

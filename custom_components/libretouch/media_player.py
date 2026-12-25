@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+import logging
 from typing import Any
 
 from homeassistant.components.media_player import (
@@ -25,6 +26,8 @@ from .api import ConnectionFailed, SpeakerError
 from .const import DOMAIN
 from .coordinator import LibretouchConfigEntry, LibretouchCoordinator
 from .entity import LibretouchEntity
+
+_LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
 
@@ -122,9 +125,39 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
 
     @property
     def media_image_url(self) -> str | None:
-        """The artwork, which Home Assistant fetches."""
-        url = self._track.get("artwork_url")
-        return url if url and url.startswith(("http://", "https://")) else None
+        """Where the speaker has the cover."""
+        return self._track.get("artwork_url")
+
+    async def async_get_media_image(self) -> tuple[bytes | None, str | None]:
+        """Load the cover from the speaker."""
+        url = self.media_image_url
+        # Speakers with older software name the original address.
+        if url and not url.startswith("/"):
+            return await super().async_get_media_image()
+        return await self._picture(url)
+
+    async def async_get_browse_image(
+        self,
+        media_content_type: str,
+        media_content_id: str,
+        media_image_id: str | None = None,
+    ) -> tuple[bytes | None, str | None]:
+        """Load a picture of something in the media browser from the speaker."""
+        return await self._picture(media_image_id)
+
+    async def _picture(self, url: str | None) -> tuple[bytes | None, str | None]:
+        if url is None:
+            return None, None
+        try:
+            return await self._speaker.picture(url)
+        except (ConnectionFailed, SpeakerError, ValueError) as error:
+            _LOGGER.debug("No picture: %s", error)
+            return None, None
+
+    def _thumbnail(self, content_id: str, url: str | None) -> str | None:
+        if not url or not url.startswith("/"):
+            return url
+        return self.get_browse_image_url(browse.ITEM, content_id, url)
 
     @property
     def media_duration(self) -> int | None:
@@ -263,7 +296,9 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
         if target.preset is not None:
             raise _error("unknown_media")
         items = await self._command(self._speaker.browse(target.source, target.path))
-        return browse.container(target, items, self._source(target.source))
+        return browse.container(
+            target, items, self._source(target.source), self._thumbnail
+        )
 
     async def async_search_media(self, query: SearchMediaQuery) -> SearchMedia:
         """Search the source that is being browsed, or all that can."""
@@ -288,7 +323,10 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
                     raise result
                 failed.append(result)
             else:
-                found.extend(browse.item(source["id"], entry) for entry in result)
+                found.extend(
+                    browse.item(source["id"], entry, self._thumbnail)
+                    for entry in result
+                )
         # One source without an answer does not spoil the others' results.
         if failed and len(failed) == len(sources):
             raise _error("command_failed", error=str(failed[0])) from failed[0]
