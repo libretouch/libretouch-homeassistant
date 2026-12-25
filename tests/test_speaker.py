@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from xml.etree import ElementTree
 
 from homeassistant.components.media_player import SearchMediaQuery
 from homeassistant.config_entries import ConfigEntryState
@@ -191,6 +192,40 @@ async def test_pictures(
     )
     await until(lambda: player.media_image_url == "http://example.org/a.png")
     assert (await player.async_get_media_image())[0] == b"http://example.org/a.png"
+
+
+async def test_pictures_at_the_top(speaker, player, until, hass_client_no_auth) -> None:
+    """Presets show what they play, sources what they are."""
+    client = await hass_client_no_auth()
+
+    async def pictures() -> list[tuple[str, bytes] | None]:
+        found = []
+        for child in (await player.async_browse_media()).children:
+            if child.thumbnail is None:
+                found.append(None)
+                continue
+            response = await client.get(child.thumbnail)
+            assert response.status == 200
+            found.append((response.content_type, await response.read()))
+        return found
+
+    preset, radio, phone, old = await pictures()
+    assert preset == ("image/png", b"jazz")
+    assert radio[0] == phone[0] == "image/svg+xml"
+    for _, svg in (radio, phone):
+        assert ElementTree.fromstring(svg).tag.endswith("svg")
+    assert radio != phone
+    # One that does not say what it is.
+    assert old is None
+
+    # A preset that has no picture yet shows its source.
+    stored = [
+        {key: value for key, value in slot.items() if key != "artwork_url"}
+        for slot in speaker.resources["presets"]
+    ]
+    speaker.push("presets", stored)
+    await until(lambda: player.coordinator.data["presets"] == stored)
+    assert (await pictures())[0] == radio
 
 
 async def test_browse(speaker, player, call) -> None:

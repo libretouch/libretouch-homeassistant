@@ -56,6 +56,7 @@ RESOURCES: dict[str, Any] = {
         {
             "id": "radio",
             "name": "Radio",
+            "icon": "radio",
             "active": True,
             "connected": True,
             "browsable": True,
@@ -65,6 +66,7 @@ RESOURCES: dict[str, Any] = {
         {
             "id": "bluetooth/a b",
             "name": "Phone",
+            "icon": "bluetooth",
             "active": False,
             "connected": False,
             "browsable": False,
@@ -88,6 +90,7 @@ RESOURCES: dict[str, Any] = {
             "item_id": "rb:1",
             "title": "Station",
             "subtitle": None,
+            "artwork_url": "/api/v1/artwork/amF6eg",
             "availability": "available",
         },
         *(

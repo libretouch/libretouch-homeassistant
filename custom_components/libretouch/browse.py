@@ -9,13 +9,16 @@ from urllib.parse import parse_qs, urlencode
 
 from homeassistant.components.media_player import BrowseMedia, MediaClass
 
+from . import pictures
+
 # The media content types. A preset's id is its number; that of anything else
 # says where it is in which source.
 PRESET = "preset"
 ITEM = "item"
 
-# Turns a content id and its `artwork_url` into what a browser can load.
-type Thumbnail = Callable[[str, str | None], str | None]
+# Turns a content type and id, and the `artwork_url` or the icon of a source,
+# into what a browser can load.
+type Thumbnail = Callable[[str, str, str | None], str | None]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -51,8 +54,13 @@ class Target:
         )
 
 
-def root(presets: list[dict[str, Any]], sources: list[dict[str, Any]]) -> BrowseMedia:
+def root(
+    presets: list[dict[str, Any]],
+    sources: list[dict[str, Any]],
+    thumbnail: Thumbnail,
+) -> BrowseMedia:
     """List the assigned presets and all sources."""
+    icons = {source["id"]: pictures.name(source) for source in sources}
     children = [
         BrowseMedia(
             media_class=MediaClass.MUSIC,
@@ -61,6 +69,12 @@ def root(presets: list[dict[str, Any]], sources: list[dict[str, Any]]) -> Browse
             title=f"{preset['slot']}: {preset.get('title') or preset['source_id']}",
             can_play=preset["availability"] == "available",
             can_expand=False,
+            # Older speaker software keeps no pictures with its presets.
+            thumbnail=thumbnail(
+                PRESET,
+                str(preset["slot"]),
+                preset.get("artwork_url") or icons.get(preset["source_id"]),
+            ),
         )
         for preset in presets
         if preset["availability"] != "empty"
@@ -69,11 +83,12 @@ def root(presets: list[dict[str, Any]], sources: list[dict[str, Any]]) -> Browse
         BrowseMedia(
             media_class=MediaClass.DIRECTORY if source["browsable"] else MediaClass.APP,
             media_content_type=ITEM,
-            media_content_id=Target(source=source["id"]).content_id,
+            media_content_id=(content_id := Target(source=source["id"]).content_id),
             title=source["name"],
             can_play=True,
             can_expand=source["browsable"],
             can_search=source["searchable"],
+            thumbnail=thumbnail(ITEM, content_id, icons[source["id"]]),
         )
         for source in sources
     ]
@@ -124,5 +139,5 @@ def item(source_id: str, entry: dict[str, Any], thumbnail: Thumbnail) -> BrowseM
         title=title,
         can_play=bool(entry.get("id")),
         can_expand=bool(path),
-        thumbnail=thumbnail(content_id, entry.get("artwork_url")),
+        thumbnail=thumbnail(ITEM, content_id, entry.get("artwork_url")),
     )
