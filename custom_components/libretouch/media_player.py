@@ -37,7 +37,9 @@ VOLUME_STEP = 5
 STATES = {
     "playing": MediaPlayerState.PLAYING,
     "paused": MediaPlayerState.PAUSED,
-    "buffering": MediaPlayerState.BUFFERING,
+    # Not BUFFERING: the frontend has no buttons for that, so they would vanish
+    # for a moment whenever a station connects.
+    "buffering": MediaPlayerState.PLAYING,
     "stopped": MediaPlayerState.IDLE,
 }
 
@@ -85,10 +87,14 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
             | Feature.BROWSE_MEDIA
             | Feature.SEARCH_MEDIA
         )
-        if self._track.get("duration_ms") and not self._track.get("live"):
-            features |= Feature.SEEK
         # Older speakers do not tell, and ignore what the source cannot do.
         source = self._active_source
+        if (
+            self._track.get("duration_ms")
+            and not self._track.get("live")
+            and source.get("can_seek", True)
+        ):
+            features |= Feature.SEEK
         if source and source.get("can_next", True):
             features |= Feature.NEXT_TRACK
         if source and source.get("can_previous", True):

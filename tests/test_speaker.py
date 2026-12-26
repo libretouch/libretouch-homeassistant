@@ -122,6 +122,23 @@ async def test_actions(call, service, data, request_) -> None:
     assert await call(f"media_player.{service}", **data) == [request_]
 
 
+async def test_waking(hass, speaker, connected, until) -> None:
+    """The buttons stay while a station connects: that counts as playing."""
+    seen = []
+    hass.bus.async_listen(
+        "state_changed", lambda event: seen.append(event.data["new_state"].state)
+    )
+    playback = speaker.resources["playback"]
+    speaker.push("power", {"mode": "standby", "standby_after_s": 900})
+    speaker.push("playback", {**playback, "status": "stopped"})
+    speaker.push("power", {"mode": "active", "standby_after_s": 900})
+    speaker.push("playback", {**playback, "status": "buffering"})
+    await until(lambda: hass.states.get(PLAYER).state == "playing" and "idle" in seen)
+    speaker.push("playback", {**playback, "status": "playing"})
+    await hass.async_block_till_done()
+    assert "buffering" not in seen
+
+
 async def test_skipping(hass, speaker, connected, call, until) -> None:
     """Next and previous are offered only if the source has them."""
 
@@ -145,6 +162,21 @@ async def test_skipping(hass, speaker, connected, call, until) -> None:
     phone = speaker.resources["sources"][2]
     speaker.push("sources", [{**phone, "can_next": False}])
     await until(lambda: offered() == (False, True))
+
+    # A song that nothing can be moved in.
+    seek = {
+        **playback,
+        "source": "bluetooth/c",
+        "track": {**playback["track"], "duration_ms": 200_000, "live": False},
+    }
+    speaker.push("playback", seek)
+    speaker.push("sources", [{**phone, "can_seek": False}])
+    await until(lambda: offered() == (True, True))
+    assert not hass.states.get(PLAYER).attributes["supported_features"] & Feature.SEEK
+    speaker.push("sources", [{**phone, "can_seek": True}])
+    await until(
+        lambda: hass.states.get(PLAYER).attributes["supported_features"] & Feature.SEEK
+    )
 
     # A speaker that does not tell yet.
     old = {k: v for k, v in phone.items() if not k.startswith("can_")}
