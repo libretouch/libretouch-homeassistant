@@ -70,7 +70,7 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
 
     @property
     def supported_features(self) -> Feature:
-        """What works now: a live stream has no positions."""
+        """What works now: a live stream has no positions and no next track."""
         features = (
             Feature.TURN_ON
             | Feature.TURN_OFF
@@ -80,8 +80,6 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
             | Feature.PLAY
             | Feature.PAUSE
             | Feature.STOP
-            | Feature.NEXT_TRACK
-            | Feature.PREVIOUS_TRACK
             | Feature.SELECT_SOURCE
             | Feature.PLAY_MEDIA
             | Feature.BROWSE_MEDIA
@@ -89,7 +87,19 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
         )
         if self._track.get("duration_ms") and not self._track.get("live"):
             features |= Feature.SEEK
+        # Older speakers do not tell, and ignore what the source cannot do.
+        source = self._active_source
+        if source and source.get("can_next", True):
+            features |= Feature.NEXT_TRACK
+        if source and source.get("can_previous", True):
+            features |= Feature.PREVIOUS_TRACK
         return features
+
+    @property
+    def _active_source(self) -> dict[str, Any]:
+        active = self.resource.get("source")
+        sources = self.coordinator.data["sources"]
+        return next((source for source in sources if source["id"] == active), {})
 
     @property
     def state(self) -> MediaPlayerState | None:

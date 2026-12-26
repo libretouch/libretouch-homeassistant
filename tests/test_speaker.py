@@ -3,7 +3,10 @@
 import json
 from pathlib import Path
 
-from homeassistant.components.media_player import SearchMediaQuery
+from homeassistant.components.media_player import (
+    MediaPlayerEntityFeature as Feature,
+    SearchMediaQuery,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -102,8 +105,6 @@ async def test_state(hass, speaker, connected, until) -> None:
         ("media_play", {}, ("POST", "/playback/play", None)),
         ("media_pause", {}, ("POST", "/playback/pause", None)),
         ("media_stop", {}, ("POST", "/playback/stop", None)),
-        ("media_next_track", {}, ("POST", "/playback/next", None)),
-        ("media_previous_track", {}, ("POST", "/playback/previous", None)),
         (
             "select_source",
             {"source": "Phone"},
@@ -119,6 +120,39 @@ async def test_state(hass, speaker, connected, until) -> None:
 async def test_actions(call, service, data, request_) -> None:
     """Every action reaches the speaker."""
     assert await call(f"media_player.{service}", **data) == [request_]
+
+
+async def test_skipping(hass, speaker, connected, call, until) -> None:
+    """Next and previous are offered only if the source has them."""
+
+    def offered() -> tuple[bool, bool]:
+        features = hass.states.get(PLAYER).attributes["supported_features"]
+        return bool(features & Feature.NEXT_TRACK), bool(
+            features & Feature.PREVIOUS_TRACK
+        )
+
+    playback = speaker.resources["playback"]
+    assert offered() == (False, False)  # radio
+
+    speaker.push("playback", {**playback, "source": "bluetooth/c"})
+    await until(lambda: offered() == (True, True))
+    for action in ("next", "previous"):
+        assert await call(f"media_player.media_{action}_track") == [
+            ("POST", f"/playback/{action}", None)
+        ]
+
+    # The last track of a list.
+    phone = speaker.resources["sources"][2]
+    speaker.push("sources", [{**phone, "can_next": False}])
+    await until(lambda: offered() == (False, True))
+
+    # A speaker that does not tell yet.
+    old = {k: v for k, v in phone.items() if not k.startswith("can_")}
+    speaker.push("sources", [old])
+    await until(lambda: offered() == (True, True))
+
+    speaker.push("playback", {**playback, "source": None})
+    await until(lambda: offered() == (False, False))
 
 
 @pytest.mark.parametrize(

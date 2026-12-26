@@ -62,6 +62,8 @@ RESOURCES: dict[str, Any] = {
             "browsable": True,
             "searchable": True,
             "editable": True,
+            "can_next": False,
+            "can_previous": False,
         },
         {
             "id": "bluetooth/a b",
@@ -71,6 +73,8 @@ RESOURCES: dict[str, Any] = {
             "browsable": False,
             "searchable": False,
             "editable": False,
+            "can_next": True,
+            "can_previous": True,
         },
         {
             "id": "bluetooth/c",
@@ -80,6 +84,8 @@ RESOURCES: dict[str, Any] = {
             "browsable": False,
             "searchable": False,
             "editable": False,
+            "can_next": True,
+            "can_previous": True,
         },
     ],
     "presets": [
