@@ -124,6 +124,11 @@ class LibretouchMediaPlayer(LibretouchEntity, MediaPlayerEntity):
         return self._track.get("album")
 
     @property
+    def media_channel(self) -> str | None:
+        """The radio station, if the title is what it plays."""
+        return self._track.get("station")
+
+    @property
     def media_image_url(self) -> str | None:
         """Where the speaker has the cover."""
         return self._track.get("artwork_url")

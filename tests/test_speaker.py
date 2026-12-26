@@ -57,6 +57,7 @@ async def test_state(hass, speaker, connected, until) -> None:
                 "title": "Song",
                 "artist": "Band",
                 "album": "Record",
+                "station": "Station",
                 "artwork_url": "/api/v1/artwork/amF6eg",
                 "duration_ms": 200_000,
                 "live": False,
@@ -67,6 +68,7 @@ async def test_state(hass, speaker, connected, until) -> None:
     await until(lambda: hass.states.get(PLAYER).state == "paused")
     attributes = hass.states.get(PLAYER).attributes
     assert attributes["media_artist"] == "Band"
+    assert attributes["media_channel"] == "Station"
     assert attributes["media_position"] == 61
     assert attributes["media_duration"] == 200
     assert attributes["source"] == "Phone (2)"
